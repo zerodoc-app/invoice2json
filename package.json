@@ -1,0 +1,39 @@
+{
+  "name": "invoice2json",
+  "version": "0.1.0",
+  "description": "Turn a folder of invoice PDFs, photos and scans into clean CSV or JSON — one command, zero dependencies.",
+  "keywords": [
+    "invoice",
+    "ocr",
+    "pdf",
+    "csv",
+    "json",
+    "extraction",
+    "bookkeeping",
+    "accounting",
+    "cli"
+  ],
+  "license": "MIT",
+  "author": "Zerodoc (https://zerodoc.io)",
+  "homepage": "https://github.com/zerodoc-app/invoice2json#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zerodoc-app/invoice2json.git"
+  },
+  "bugs": {
+    "url": "https://github.com/zerodoc-app/invoice2json/issues"
+  },
+  "type": "module",
+  "bin": {
+    "invoice2json": "./src/cli.js"
+  },
+  "files": [
+    "src"
+  ],
+  "engines": {
+    "node": ">=18.13"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}
