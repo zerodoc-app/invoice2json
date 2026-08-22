@@ -8,6 +8,8 @@
 //  - exit 0: all extracted · 1: some files failed · 2: usage error
 
 import { readdir, stat, writeFile } from 'node:fs/promises';
+import { realpathSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { extname, join } from 'node:path';
 import process from 'node:process';
 import { extractFile, DEFAULT_ENDPOINT, SUPPORTED_EXTENSIONS } from './extract.js';
@@ -196,7 +198,19 @@ async function main() {
 }
 
 // Only run when invoked as a CLI, so tests can import the internals.
-if (import.meta.url === `file://${process.argv[1]}`) {
+// argv[1] must be realpath'd: bin shims are SYMLINKS (npm link / -g / npx),
+// and comparing the symlink path against this module's resolved URL silently
+// ran nothing at all — pathToFileURL also handles spaces the naive template
+// literal didn't.
+const invokedAsCli = (() => {
+  if (!process.argv[1]) return false;
+  try {
+    return import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href;
+  } catch {
+    return false;
+  }
+})();
+if (invokedAsCli) {
   main().catch((err) => {
     process.stderr.write(`invoice2json: ${err.message}\n`);
     process.exit(1);
