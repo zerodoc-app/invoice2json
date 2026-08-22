@@ -25,7 +25,7 @@
   },
   "type": "module",
   "bin": {
-    "invoice2json": "./src/cli.js"
+    "invoice2json": "src/cli.js"
   },
   "files": [
     "src"
