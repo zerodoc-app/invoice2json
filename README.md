@@ -1,5 +1,9 @@
 # invoice2json
 
+[![npm](https://img.shields.io/npm/v/invoice2json)](https://www.npmjs.com/package/invoice2json)
+[![CI](https://github.com/zerodoc-app/invoice2json/actions/workflows/ci.yml/badge.svg)](https://github.com/zerodoc-app/invoice2json/actions/workflows/ci.yml)
+[![zero dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)](https://www.npmjs.com/package/invoice2json?activeTab=dependencies)
+
 Turn a folder of invoice PDFs, photos and scans into a clean CSV or JSON ledger — one command.
 
 ```bash
