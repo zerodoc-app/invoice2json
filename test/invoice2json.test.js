@@ -11,7 +11,6 @@ import { parseArgs, discoverFiles, runPool } from '../src/cli.js';
 const SAMPLE_RESPONSE = {
   request_id: 'req_test',
   status: 'ok',
-  processing_time_ms: 412,
   document: { mime_type: 'application/pdf', page_count: 1, size_bytes: 100 },
   fields: {
     supplier: { value: 'Finance, "Trading" Ltd', confidence: 0.98 },
