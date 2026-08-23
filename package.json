@@ -1,6 +1,6 @@
 {
   "name": "invoice2json",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Turn a folder of invoice PDFs, photos and scans into clean CSV or JSON — one command, zero dependencies.",
   "keywords": [
     "invoice",
