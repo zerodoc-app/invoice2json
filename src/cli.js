@@ -115,6 +115,52 @@ export async function discoverFiles(inputs) {
   return [...new Set(found)].sort();
 }
 
+// Live progress on stderr. In an interactive terminal the file(s) currently
+// uploading get a status line with moving dots — "extracting a.pdf [3/12] .." —
+// redrawn in place; each finished file replaces it with a permanent ✓/~/✗ line.
+// When stderr is not a TTY (CI, `2>log`) there is nothing to animate and ANSI
+// rewrites would just litter the log, so only the permanent lines are written.
+// --quiet suppresses everything. `stream` is injectable for tests.
+export function startProgress(total, { quiet = false, stream = process.stderr } = {}) {
+  const write = quiet ? () => {} : (s) => stream.write(s);
+  const animate = !quiet && stream.isTTY === true;
+  const inFlight = new Set();
+  let done = 0;
+  let frame = 0;
+  let timer = null;
+
+  function redraw() {
+    if (inFlight.size === 0) return write('\r\x1b[K');
+    const [first] = inFlight;
+    const more = inFlight.size > 1 ? ` (+${inFlight.size - 1} more)` : '';
+    const dots = '.'.repeat(1 + (frame % 3));
+    write(`\r\x1b[K  extracting ${first}${more} [${done}/${total}] ${dots}`);
+  }
+
+  return {
+    start(file) {
+      inFlight.add(file);
+      if (!animate) return;
+      redraw();
+      timer ??= setInterval(() => { frame += 1; redraw(); }, 400);
+    },
+    finish(file, line) {
+      inFlight.delete(file);
+      done += 1;
+      if (animate) write('\r\x1b[K');
+      write(line);
+      if (animate) redraw();
+    },
+    // Clear the status line and stop the timer (which would otherwise hold the
+    // event loop open). Safe to call when nothing was ever animated.
+    stop() {
+      if (timer) clearInterval(timer);
+      timer = null;
+      if (animate) write('\r\x1b[K');
+    },
+  };
+}
+
 // Small worker pool: N files in flight, order of results preserved.
 export async function runPool(files, worker, concurrency) {
   const results = new Array(files.length);
@@ -158,27 +204,31 @@ async function main() {
   const log = opts.quiet ? () => {} : (msg) => process.stderr.write(msg);
   log(`extracting ${files.length} document${files.length === 1 ? '' : 's'}…\n`);
 
+  const progress = startProgress(files.length, { quiet: opts.quiet });
   let done = 0;
   let fatal = null;
   const rows = await runPool(
     files,
     async (file) => {
       if (fatal) return { file, status: 'skipped', error: 'run aborted', fields: {}, raw: null };
+      progress.start(file);
       let row;
       try {
         row = await extractFile(file, { apiKey: opts.apiKey, endpoint: opts.endpoint });
       } catch (err) {
         // extractFile throws only for run-stopping problems (auth).
         fatal = err;
+        progress.finish(file, '');
         return { file, status: 'error', error: err.message, fields: {}, raw: null };
       }
       done += 1;
       const mark = row.status === 'ok' ? '✓' : row.status === 'unreadable' ? '~' : '✗';
-      log(`  ${mark} [${done}/${files.length}] ${file}${row.error ? ` — ${row.error}` : ''}\n`);
+      progress.finish(file, `  ${mark} [${done}/${files.length}] ${file}${row.error ? ` — ${row.error}` : ''}\n`);
       return row;
     },
     opts.concurrency,
   );
+  progress.stop();
 
   if (fatal) fail(fatal.message);
 

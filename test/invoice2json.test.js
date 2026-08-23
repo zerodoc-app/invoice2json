@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { extractFile } from '../src/extract.js';
 import { toCsv, toNdjson, CSV_COLUMNS } from '../src/output.js';
-import { parseArgs, discoverFiles, runPool } from '../src/cli.js';
+import { parseArgs, discoverFiles, runPool, startProgress } from '../src/cli.js';
 
 const SAMPLE_RESPONSE = {
   request_id: 'req_test',
@@ -145,6 +145,45 @@ test('discoverFiles walks directories and dedupes', async () => {
   } finally {
     await rm(dir, { recursive: true });
   }
+});
+
+test('startProgress writes plain lines on a non-TTY and animates on a TTY', async () => {
+  const fakeStream = () => {
+    const chunks = [];
+    return { chunks, isTTY: false, write: (s) => chunks.push(s) };
+  };
+
+  // Non-TTY (CI, redirected stderr): permanent lines only, no ANSI rewrites.
+  const plain = fakeStream();
+  const p1 = startProgress(2, { stream: plain });
+  p1.start('a.pdf');
+  p1.finish('a.pdf', '  ✓ [1/2] a.pdf\n');
+  p1.stop();
+  assert.deepEqual(plain.chunks, ['  ✓ [1/2] a.pdf\n']);
+
+  // TTY: the in-flight file shows with moving dots, then is cleared and
+  // replaced by the permanent line.
+  const tty = fakeStream();
+  tty.isTTY = true;
+  const p2 = startProgress(2, { stream: tty });
+  p2.start('a.pdf');
+  await new Promise((r) => setTimeout(r, 450)); // let one animation frame fire
+  p2.finish('a.pdf', '  ✓ [1/2] a.pdf\n');
+  p2.stop();
+  const out = tty.chunks.join('');
+  assert.match(out, /extracting a\.pdf \[0\/2\] \./);
+  assert.match(out, /\.\./); // the dots moved
+  assert.match(out, /✓ \[1\/2\] a\.pdf/);
+  assert.ok(out.includes('\r\x1b[K')); // status line is redrawn in place
+
+  // Quiet: nothing at all.
+  const quiet = fakeStream();
+  quiet.isTTY = true;
+  const p3 = startProgress(1, { quiet: true, stream: quiet });
+  p3.start('a.pdf');
+  p3.finish('a.pdf', 'line\n');
+  p3.stop();
+  assert.deepEqual(quiet.chunks, []);
 });
 
 test('runPool preserves result order under concurrency', async () => {
